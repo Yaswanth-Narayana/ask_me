@@ -246,4 +246,43 @@ export class RagController {
 		await this.ragService.clearSession(sessionId);
 		return res.json({ message: `Session ${sessionId} cleared` });
 	}
+
+	@Post('debug/search')
+	@ApiOperation({ summary: 'Debug: Search documents with raw cosine similarity' })
+	@ApiBody({
+		schema: {
+			type: 'object',
+			required: ['question'],
+			properties: {
+				question: { type: 'string', example: 'What is the refund policy?' },
+			},
+		},
+	})
+	async debugSearch(@Body() body: { question: string }, @Req() req: Request, @Res() res: Response) {
+	const embedding = await this.embeddingService.embed(body.question);
+
+	// Raw cosine search against all docs
+	const docs = await this.mongoService
+		.getDocCollection()
+		.find({}, { projection: { content: 1, source: 1, embedding: 1 } })
+		.toArray();
+
+	const results = docs.map((doc) => ({
+		content: doc.content,
+		source: doc.source,
+		score: this.cosineSimilarity(embedding, doc.embedding),
+	})).sort((a, b) => b.score - a.score);
+
+	return res.json(results);
+	}
+
+	private cosineSimilarity(a: number[], b: number[]): number {
+	let dot = 0, normA = 0, normB = 0;
+	for (let i = 0; i < a.length; i++) {
+		dot += a[i] * b[i];
+		normA += a[i] * a[i];
+		normB += b[i] * b[i];
+	}
+	return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+	}
 }

@@ -8,7 +8,9 @@ import { OpenApiDiscoveryService } from './services/openapi-discovery.service';
 
 @Module({
     imports: [],
-    controllers: [RagController],
+    controllers: [
+        RagController
+    ],
     providers: [
         RagService,
         MongoService,
